@@ -1,423 +1,495 @@
---========================================================
--- THEME PAGE
---========================================================
+-- KAEVY HUB v5.3 | Standalone LocalScript for your own Roblox experience
+-- Place in: StarterPlayer > StarterPlayerScripts
+-- Note: This is a clean rebuild, not a patch of the unavailable original v5.3 source.
 
-Section(ThemesPage, "CHOOSE THEME", 5)
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Stats = game:GetService("Stats")
+local Lighting = game:GetService("Lighting")
 
-local ThemeNames = {"Slate", "Olive", "Purple", "Dark"}
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+local Camera = workspace.CurrentCamera
 
-local function ApplyTheme(name)
-    if not Themes[name] then return end
+local old = PlayerGui:FindFirstChild("KAEVY_HUB")
+if old then old:Destroy() end
 
-    Config.Theme = name
-    Theme = Themes[name]
+local Config = {
+    Theme = "Slate",
+    Transparency = 0,
+    Scale = 1,
+    SnakeBorder = false,
+    Animations = true,
+    Blur = false,
+}
 
-    Tween(Main, { BackgroundColor3 = Theme.Background }, 0.2)
-    MainStroke.Color = Theme.Secondary
+local Themes = {
+    Slate  = { Background = Color3.fromRGB(42, 51, 65), Secondary = Color3.fromRGB(105, 113, 116), Accent = Color3.fromRGB(79, 80, 58), Text = Color3.fromRGB(255,255,255) },
+    Olive  = { Background = Color3.fromRGB(42, 48, 39), Secondary = Color3.fromRGB(105, 113, 91), Accent = Color3.fromRGB(79, 80, 58), Text = Color3.fromRGB(255,255,255) },
+    Purple = { Background = Color3.fromRGB(47, 42, 62), Secondary = Color3.fromRGB(112, 101, 133), Accent = Color3.fromRGB(91, 75, 117), Text = Color3.fromRGB(255,255,255) },
+    Dark   = { Background = Color3.fromRGB(25, 27, 31), Secondary = Color3.fromRGB(70, 74, 80), Accent = Color3.fromRGB(91, 96, 105), Text = Color3.fromRGB(255,255,255) },
+}
 
-    for pageName, button in pairs(PageButtons) do
-        button.BackgroundColor3 =
-            pageName == CurrentPage and Theme.Accent or Theme.Secondary
+local function tween(obj, duration, props)
+    if not obj then return end
+    if not Config.Animations then
+        for k,v in pairs(props) do obj[k] = v end
+        return
     end
-
-    FlyButton.BackgroundColor3 =
-        FlyEnabled and Theme.Accent or Theme.Secondary
+    local t = TweenService:Create(obj, TweenInfo.new(duration or 0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), props)
+    t:Play()
+    return t
 end
 
-for index, name in ipairs(ThemeNames) do
-    local button = Button(
-        ThemesPage,
-        name,
-        UDim2.fromOffset(180, 42),
-        UDim2.fromOffset(5, 42 + (index - 1) * 53)
-    )
+local function corner(obj, radius)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, radius or 10)
+    c.Parent = obj
+    return c
+end
 
-    button.Activated:Connect(function()
-        ApplyTheme(name)
+local function stroke(obj, color, thickness, transparency)
+    local s = Instance.new("UIStroke")
+    s.Color = color or Color3.fromRGB(255,255,255)
+    s.Thickness = thickness or 1
+    s.Transparency = transparency or 0.78
+    s.Parent = obj
+    return s
+end
+
+local function make(class, props, parent)
+    local obj = Instance.new(class)
+    for k,v in pairs(props or {}) do obj[k] = v end
+    obj.Parent = parent
+    return obj
+end
+
+local Screen = make("ScreenGui", {
+    Name = "KAEVY_HUB", ResetOnSpawn = false, IgnoreGuiInset = true,
+    ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+}, PlayerGui)
+
+local Blur = Lighting:FindFirstChild("KAEVY_Blur")
+if Blur then Blur:Destroy() end
+Blur = make("BlurEffect", {Name="KAEVY_Blur", Size=0, Enabled=false}, Lighting)
+
+-- Loading capsule: exactly three seconds, without logo or text.
+local Loading = make("Frame", {
+    Name="Loading", AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.fromScale(0.5,0.5),
+    Size=UDim2.fromOffset(54,14), BackgroundColor3=Color3.fromRGB(42,51,65), BorderSizePixel=0,
+}, Screen)
+corner(Loading, 20)
+stroke(Loading, Color3.fromRGB(255,255,255), 1, 0.72)
+local LoadFill = make("Frame", {AnchorPoint=Vector2.new(0,0.5), Position=UDim2.new(0,0.5,0,0), Size=UDim2.new(0,1,1,0), BackgroundColor3=Color3.fromRGB(105,113,116), BorderSizePixel=0}, Loading)
+corner(LoadFill, 20)
+tween(Loading, 0.35, {Size=UDim2.fromOffset(190,14)})
+tween(LoadFill, 3, {Size=UDim2.new(1,0,1,0)})
+
+local Main = make("Frame", {
+    Name="Main", AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.fromScale(0.5,0.5),
+    Size=UDim2.fromOffset(690,430), BackgroundColor3=Themes[Config.Theme].Background,
+    BackgroundTransparency=Config.Transparency/100, BorderSizePixel=0, Visible=false,
+}, Screen)
+corner(Main, 15)
+local MainStroke = stroke(Main, Themes[Config.Theme].Secondary, 1, 0.25)
+local MainScale = make("UIScale", {Scale=Config.Scale}, Main)
+
+local Header = make("Frame", {Name="Header", Size=UDim2.new(1,0,0,54), BackgroundTransparency=1}, Main)
+local Brand = make("TextLabel", {
+    BackgroundTransparency=1, Position=UDim2.fromOffset(20,0), Size=UDim2.new(1,-180,1,0),
+    Font=Enum.Font.GothamBold, Text="KAEVY HUB", TextColor3=Themes[Config.Theme].Text,
+    TextSize=16, TextXAlignment=Enum.TextXAlignment.Left,
+}, Header)
+local SubBrand = make("TextLabel", {
+    BackgroundTransparency=1, Position=UDim2.fromOffset(20,29), Size=UDim2.new(1,-180,0,15),
+    Font=Enum.Font.Gotham, Text="CONTROL CENTER", TextColor3=Color3.fromRGB(190,195,198),
+    TextSize=9, TextXAlignment=Enum.TextXAlignment.Left,
+}, Header)
+
+local function headerButton(text, x, width)
+    local b = make("TextButton", {Size=UDim2.fromOffset(width,30), Position=UDim2.new(1,x,0,12), AnchorPoint=Vector2.new(1,0),
+        BackgroundColor3=Themes[Config.Theme].Secondary, Text=text, TextColor3=Color3.new(1,1,1),
+        Font=Enum.Font.GothamBold, TextSize=13, AutoButtonColor=false, BorderSizePixel=0}, Header)
+    corner(b,8)
+    return b
+end
+local MinButton = headerButton("—", -104, 28)
+local HideButton = headerButton("K", -62, 28)
+local CloseButton = headerButton("×", -20, 28)
+
+local Sidebar = make("Frame", {Position=UDim2.fromOffset(12,66), Size=UDim2.fromOffset(54,350), BackgroundTransparency=1}, Main)
+local Content = make("Frame", {Position=UDim2.fromOffset(82,66), Size=UDim2.new(1,-96,1,-80), BackgroundTransparency=1, ClipsDescendants=true}, Main)
+
+local Pages = {}
+local PageButtons = {}
+local CurrentPage = "General"
+local function newPage(name)
+    local p = make("ScrollingFrame", {Name=name, Size=UDim2.fromScale(1,1), BackgroundTransparency=1,
+        BorderSizePixel=0, ScrollBarThickness=3, ScrollBarImageColor3=Themes[Config.Theme].Secondary,
+        CanvasSize=UDim2.new(0,0,0,0), AutomaticCanvasSize=Enum.AutomaticSize.Y,
+        Visible=false}, Content)
+    make("UIPadding", {PaddingBottom=UDim.new(0,12), PaddingRight=UDim.new(0,8)}, p)
+    make("UIListLayout", {Padding=UDim.new(0,10), SortOrder=Enum.SortOrder.LayoutOrder}, p)
+    Pages[name] = p
+    return p
+end
+local GeneralPage = newPage("General")
+local ThemesPage = newPage("Themes")
+local SettingsPage = newPage("Settings")
+
+local function section(parent, title)
+    return make("TextLabel", {Size=UDim2.new(1,-4,0,24), BackgroundTransparency=1,
+        Font=Enum.Font.GothamBold, Text=title, TextColor3=Themes[Config.Theme].Text,
+        TextSize=11, TextXAlignment=Enum.TextXAlignment.Left}, parent)
+end
+local function card(parent, height)
+    local f = make("Frame", {Size=UDim2.new(1,-4,0,height or 84), BackgroundColor3=Themes[Config.Theme].Secondary,
+        BackgroundTransparency=0.35, BorderSizePixel=0}, parent)
+    corner(f,11); stroke(f,Themes[Config.Theme].Text,1,0.9)
+    return f
+end
+local function label(parent, text, pos, size, textSize, color)
+    return make("TextLabel", {BackgroundTransparency=1, Position=pos, Size=size, Font=Enum.Font.Gotham,
+        Text=text, TextColor3=color or Themes[Config.Theme].Text, TextSize=textSize or 12,
+        TextXAlignment=Enum.TextXAlignment.Left}, parent)
+end
+local function actionButton(parent, text, callback, size)
+    local b = make("TextButton", {Size=size or UDim2.new(1,-20,0,36), BackgroundColor3=Themes[Config.Theme].Secondary,
+        Text=text, TextColor3=Themes[Config.Theme].Text, Font=Enum.Font.GothamSemibold, TextSize=11,
+        AutoButtonColor=false, BorderSizePixel=0}, parent)
+    corner(b,9)
+    b.MouseEnter:Connect(function() tween(b,0.12,{BackgroundColor3=Themes[Config.Theme].Accent}) end)
+    b.MouseLeave:Connect(function() tween(b,0.12,{BackgroundColor3=Themes[Config.Theme].Secondary}) end)
+    b.Activated:Connect(function()
+        tween(b,0.08,{Size=b.Size - UDim2.fromOffset(2,2)})
+        task.delay(0.09,function() if b.Parent then tween(b,0.12,{Size=size or UDim2.new(1,-20,0,36)}) end end)
+        if callback then callback() end
+    end)
+    return b
+end
+
+-- Sidebar icon navigation
+local navs = {{"General","⌂"},{"Themes","◐"},{"Settings","⚙"}}
+for i,item in ipairs(navs) do
+    local b = make("TextButton", {Position=UDim2.fromOffset(0,(i-1)*48), Size=UDim2.fromOffset(46,40),
+        BackgroundColor3=Themes[Config.Theme].Secondary, BackgroundTransparency=0.35,
+        Text=item[2], TextColor3=Themes[Config.Theme].Text, Font=Enum.Font.GothamBold,
+        TextSize=18, AutoButtonColor=false, BorderSizePixel=0}, Sidebar)
+    corner(b,10); PageButtons[item[1]]=b
+    b.Activated:Connect(function()
+        if CurrentPage == item[1] then return end
+        Pages[CurrentPage].Visible=false
+        CurrentPage=item[1]
+        Pages[CurrentPage].Visible=true
+        for name,btn in pairs(PageButtons) do
+            tween(btn,0.15,{BackgroundColor3=(name==CurrentPage and Themes[Config.Theme].Accent or Themes[Config.Theme].Secondary)})
+        end
+        Pages[CurrentPage].Position=UDim2.fromOffset(8,0)
+        tween(Pages[CurrentPage],0.2,{Position=UDim2.fromOffset(0,0)})
     end)
 end
+Pages.General.Visible=true
+PageButtons.General.BackgroundColor3=Themes[Config.Theme].Accent
 
---========================================================
--- SETTINGS PAGE
---========================================================
-
-Section(SettingsPage, "INTERFACE", 5)
-
-local function SettingLabel(parent, text, y)
-    return New("TextLabel", {
-        Size = UDim2.new(1, -15, 0, 25),
-        Position = UDim2.fromOffset(5, y),
-        BackgroundTransparency = 1,
-        Text = text,
-        TextColor3 = Theme.Text,
-        Font = Enum.Font.GothamMedium,
-        TextSize = 12,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        ZIndex = 5
-    }, parent)
+-- General page
+section(GeneralPage,"OVERVIEW")
+local Metrics = card(GeneralPage,86)
+local FPSLabel = label(Metrics,"FPS  --",UDim2.fromOffset(16,15),UDim2.new(0.5,-20,0,24),16)
+local PingLabel = label(Metrics,"PING  --",UDim2.new(0.5,0,0,15),UDim2.new(0.5,-12,0,24),16)
+label(Metrics,"LIVE PERFORMANCE",UDim2.fromOffset(16,53),UDim2.new(1,-32,0,14),9,Color3.fromRGB(195,200,202))
+section(GeneralPage,"QUICK ACTIONS")
+local Quick = card(GeneralPage,112)
+local FlyButton
+local FlyEnabled = false
+local function setButtonText(button, on, name)
+    if button then button.Text = name .. (on and "  •  ON" or "  •  OFF") end
 end
+FlyButton = actionButton(Quick,"FLY  •  OFF",function() end,UDim2.new(1,-24,0,36))
+FlyButton.Position=UDim2.fromOffset(12,12)
+local RespawnButton = actionButton(Quick,"RESPAWN CHARACTER",function()
+    local char=Player.Character
+    local hum=char and char:FindFirstChildOfClass("Humanoid")
+    if hum then hum.Health=0 end
+end,UDim2.new(1,-24,0,32))
+RespawnButton.Position=UDim2.fromOffset(12,60)
 
-local function MakeToggle(parent, label, y, initial, callback)
-    SettingLabel(parent, label, y)
-
-    local button = Button(
-        parent,
-        initial and "ON" or "OFF",
-        UDim2.fromOffset(65, 28),
-        UDim2.new(1, -80, 0, y - 2)
-    )
-
-    button.Activated:Connect(function()
-        initial = not initial
-        button.Text = initial and "ON" or "OFF"
-        callback(initial)
+-- Fly uses the normal character controls; on mobile, thumbstick movement is supported.
+local FlyVelocity, FlyGyro, FlyAttachment
+local FlyConnection
+local function stopFly()
+    FlyEnabled=false
+    if FlyConnection then FlyConnection:Disconnect(); FlyConnection=nil end
+    if FlyVelocity then FlyVelocity:Destroy(); FlyVelocity=nil end
+    if FlyGyro then FlyGyro:Destroy(); FlyGyro=nil end
+    if FlyAttachment then FlyAttachment:Destroy(); FlyAttachment=nil end
+    local char=Player.Character
+    local hum=char and char:FindFirstChildOfClass("Humanoid")
+    if hum then hum.PlatformStand=false; hum:ChangeState(Enum.HumanoidStateType.GettingUp) end
+    setButtonText(FlyButton,false,"FLY")
+end
+local function startFly()
+    local char=Player.Character
+    local root=char and char:FindFirstChild("HumanoidRootPart")
+    local hum=char and char:FindFirstChildOfClass("Humanoid")
+    if not root or not hum then return end
+    stopFly()
+    FlyEnabled=true
+    hum.PlatformStand=true
+    FlyAttachment=Instance.new("Attachment"); FlyAttachment.Name="KAEVY_FlyAttachment"; FlyAttachment.Parent=root
+    FlyVelocity=Instance.new("LinearVelocity")
+    FlyVelocity.Name="KAEVY_FlyVelocity"; FlyVelocity.Attachment0=FlyAttachment
+    FlyVelocity.RelativeTo=Enum.ActuatorRelativeTo.World
+    FlyVelocity.MaxForce=math.huge; FlyVelocity.VectorVelocity=Vector3.zero; FlyVelocity.Parent=root
+    FlyGyro=Instance.new("AlignOrientation")
+    FlyGyro.Name="KAEVY_FlyOrientation"; FlyGyro.Attachment0=FlyAttachment
+    FlyGyro.Mode=Enum.OrientationAlignmentMode.OneAttachment
+    FlyGyro.MaxTorque=math.huge; FlyGyro.Responsiveness=18; FlyGyro.Parent=root
+    setButtonText(FlyButton,true,"FLY")
+    FlyConnection=RunService.RenderStepped:Connect(function()
+        if not FlyEnabled or not root.Parent then stopFly(); return end
+        local move=hum.MoveDirection
+        local look=Camera.CFrame.LookVector
+        local horizontal=Vector3.new(move.X,0,move.Z)
+        local vertical=0
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then vertical=1 end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.C) then vertical=-1 end
+        -- On touch devices, forward movement while looking up/down changes altitude.
+        if UserInputService.TouchEnabled and horizontal.Magnitude>0.05 then
+            vertical=math.clamp(look.Y*1.25,-1,1)
+        end
+        local speed=48
+        local velocity=horizontal*speed + Vector3.new(0,vertical*speed,0)
+        FlyVelocity.VectorVelocity=velocity
+        local face=Vector3.new(look.X,0,look.Z)
+        if face.Magnitude>0.01 then FlyGyro.CFrame=CFrame.lookAt(root.Position,root.Position+face.Unit) end
     end)
+end
+FlyButton.Activated:Connect(function()
+    if FlyEnabled then stopFly() else startFly() end
+end)
+Player.CharacterAdded:Connect(function() if FlyEnabled then stopFly() end end)
 
-    return button
+-- Themes page
+section(ThemesPage,"CHOOSE THEME")
+for _,themeName in ipairs({"Slate","Olive","Purple","Dark"}) do
+    local c=card(ThemesPage,58)
+    local swatch=make("Frame",{Position=UDim2.fromOffset(14,13),Size=UDim2.fromOffset(30,30),BackgroundColor3=Themes[themeName].Background,BorderSizePixel=0},c)
+    corner(swatch,8)
+    label(c,themeName,UDim2.fromOffset(58,0),UDim2.new(1,-150,1,0),12)
+    local select=actionButton(c,"SELECT",function() Config.Theme=themeName end,UDim2.fromOffset(82,30))
+    select.Position=UDim2.new(1,-96,0,14)
 end
 
-local SliderRegistry = {}
-
-local function MakeSlider(parent, label, y, minimum, maximum, initial, callback)
-    SettingLabel(parent, label, y)
-
-    local valueLabel = New("TextLabel", {
-        Size = UDim2.fromOffset(65, 24),
-        Position = UDim2.new(1, -75, 0, y),
-        BackgroundTransparency = 1,
-        Text = tostring(initial),
-        TextColor3 = Theme.Text,
-        Font = Enum.Font.Gotham,
-        TextSize = 12,
-        TextXAlignment = Enum.TextXAlignment.Right,
-        ZIndex = 5
-    }, parent)
-
-    local track = New("Frame", {
-        Size = UDim2.new(1, -20, 0, 7),
-        Position = UDim2.fromOffset(5, y + 32),
-        BackgroundColor3 = Theme.Secondary,
-        BorderSizePixel = 0,
-        ZIndex = 5
-    }, parent)
-
-    Corner(track, 5)
-
-    local fill = New("Frame", {
-        Size = UDim2.fromScale((initial - minimum) / (maximum - minimum), 1),
-        BackgroundColor3 = Theme.Accent,
-        BorderSizePixel = 0,
-        ZIndex = 6
-    }, track)
-
-    Corner(fill, 5)
-
-    local hitbox = New("TextButton", {
-        Size = UDim2.new(1, 0, 0, 30),
-        Position = UDim2.fromOffset(0, -11),
-        BackgroundTransparency = 1,
-        Text = "",
-        AutoButtonColor = false,
-        ZIndex = 7
-    }, track)
-
-    local activeTouch = nil
-    local activeMouse = false
-
-    local function SetValue(input)
-        local percent = math.clamp(
-            (input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X,
-            0, 1
-        )
-
-        local value = minimum + percent * (maximum - minimum)
-        value = math.floor(value * 100 + 0.5) / 100
-
-        fill.Size = UDim2.fromScale(percent, 1)
-        valueLabel.Text = tostring(value)
+-- Settings page helpers
+section(SettingsPage,"INTERFACE")
+local SettingControls={}
+local function settingRow(title, description)
+    local c=card(SettingsPage,64)
+    label(c,title,UDim2.fromOffset(14,10),UDim2.new(1,-120,0,18),11)
+    label(c,description,UDim2.fromOffset(14,32),UDim2.new(1,-120,0,16),9,Color3.fromRGB(195,200,202))
+    return c
+end
+local function makeToggle(title, description, initial, callback)
+    local row=settingRow(title,description)
+    local state=initial
+    local b
+    b=actionButton(row,state and "ON" or "OFF",function()
+        state=not state; b.Text=state and "ON" or "OFF"; callback(state)
+    end,UDim2.fromOffset(70,30))
+    b.Position=UDim2.new(1,-84,0,17)
+    SettingControls[title]={set=function(v) state=v; b.Text=v and "ON" or "OFF"; callback(v) end, default=initial}
+end
+local function makeSlider(title, description, initial, min, max, callback)
+    local row=card(SettingsPage,78)
+    label(row,title,UDim2.fromOffset(14,8),UDim2.new(1,-130,0,18),11)
+    local valueText=label(row,tostring(initial),UDim2.new(1,-75,0,8),UDim2.fromOffset(58,18),10)
+    label(row,description,UDim2.fromOffset(14,29),UDim2.new(1,-28,0,14),9,Color3.fromRGB(195,200,202))
+    local track=make("Frame",{Position=UDim2.fromOffset(14,55),Size=UDim2.new(1,-28,0,6),BackgroundColor3=Themes[Config.Theme].Background,BorderSizePixel=0},row)
+    corner(track,5)
+    local fill=make("Frame",{Size=UDim2.new((initial-min)/(max-min),0,1,0),BackgroundColor3=Themes[Config.Theme].Accent,BorderSizePixel=0},track)
+    corner(fill,5)
+    local knob=make("TextButton",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.new((initial-min)/(max-min),0,0.5,0),Size=UDim2.fromOffset(15,15),BackgroundColor3=Themes[Config.Theme].Text,Text="",AutoButtonColor=false,BorderSizePixel=0},track)
+    corner(knob,20)
+    local value=initial
+    local dragging=false
+    local function update(x)
+        local alpha=math.clamp((x-track.AbsolutePosition.X)/track.AbsoluteSize.X,0,1)
+        value=math.floor((min+(max-min)*alpha)*100+0.5)/100
+        fill.Size=UDim2.new(alpha,0,1,0); knob.Position=UDim2.new(alpha,0,0.5,0)
+        valueText.Text=tostring(value)..(title=="UI Transparency" and "%" or "")
         callback(value)
     end
-
-    hitbox.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.Touch then
-            activeTouch = input
-            SetValue(input)
-        elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
-            activeMouse = true
-            SetValue(input)
-        end
-    end)
-
+    knob.InputBegan:Connect(function(input) if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then dragging=true; update(input.Position.X) end end)
+    track.InputBegan:Connect(function(input) if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then dragging=true; update(input.Position.X) end end)
     UserInputService.InputChanged:Connect(function(input)
-        if activeTouch and input == activeTouch then
-            SetValue(input)
-        elseif activeMouse
-            and input.UserInputType == Enum.UserInputType.MouseMovement
-            and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
-            SetValue(input)
-        end
+        if dragging and (input.UserInputType==Enum.UserInputType.MouseMovement or input.UserInputType==Enum.UserInputType.Touch) then update(input.Position.X) end
     end)
-
-    UserInputService.InputEnded:Connect(function(input)
-        if input == activeTouch then
-            activeTouch = nil
-        end
-        if input.UserInputType == Enum.UserInputType.MouseButton1 then
-            activeMouse = false
-        end
-    end)
-
-    local function SetSliderValue(value)
-        value = math.clamp(value, minimum, maximum)
-        local percent = (value - minimum) / (maximum - minimum)
-        fill.Size = UDim2.fromScale(percent, 1)
-        valueLabel.Text = tostring(value)
-        callback(value)
-    end
-
-    table.insert(SliderRegistry, { Set = SetSliderValue, Default = initial })
-    return SetSliderValue
+    UserInputService.InputEnded:Connect(function(input) if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then dragging=false end end)
+    SettingControls[title]={set=function(v) value=v; local a=(v-min)/(max-min); fill.Size=UDim2.new(a,0,1,0); knob.Position=UDim2.new(a,0,0.5,0); valueText.Text=tostring(v)..(title=="UI Transparency" and "%" or ""); callback(v) end, default=initial}
 end
 
-local SetTransparency
-local SetScale
-
-SetTransparency = MakeSlider(
-    SettingsPage, "UI TRANSPARENCY", 42, 0, 80, Config.Transparency,
-    function(value)
-        Config.Transparency = value
-        Main.BackgroundTransparency = value / 100
-    end
-)
-
-MakeToggle(SettingsPage, "SNAKE BORDER", 105, Config.Snake, function(value)
-    Config.Snake = value
-    MainStroke.Enabled = value
+makeSlider("UI Transparency","Panel opacity",0,0,80,function(v)
+    Config.Transparency=v; Main.BackgroundTransparency=v/100
 end)
-
-SetScale = MakeSlider(
-    SettingsPage, "UI SCALE", 160, 0.8, 1.2, Config.Scale,
-    function(value)
-        Config.Scale = value
-        MainScale.Scale = value
-    end
-)
-
-MakeToggle(SettingsPage, "ANIMATIONS", 225, Config.Animation, function(value)
-    Config.Animation = value
+makeToggle("Snake Border","Animated border accent",false,function(v) Config.SnakeBorder=v end)
+makeSlider("UI Scale","Interface size",1,0.8,1.2,function(v) Config.Scale=v; MainScale.Scale=v end)
+makeToggle("Animations","Button and page transitions",true,function(v) Config.Animations=v end)
+makeToggle("Blur Effect","Background blur while panel is open",false,function(v)
+    Config.Blur=v; Blur.Enabled=v; tween(Blur,0.2,{Size=v and 12 or 0})
 end)
+local resetCard=card(SettingsPage,54)
+local reset=actionButton(resetCard,"RESET SETTINGS",function()
+    Config.Theme="Slate"
+    for title,control in pairs(SettingControls) do control.set(control.default) end
+    Main.BackgroundColor3=Themes.Slate.Background
+    MainStroke.Color=Themes.Slate.Secondary
+    for name,btn in pairs(PageButtons) do btn.BackgroundColor3=(name==CurrentPage and Themes.Slate.Accent or Themes.Slate.Secondary) end
+    Blur.Enabled=false; Blur.Size=0
+end,UDim2.new(1,-24,0,32))
+reset.Position=UDim2.fromOffset(12,11)
 
-MakeToggle(SettingsPage, "BLUR EFFECT", 270, Config.Blur, function(value)
-    Config.Blur = value
+-- Dynamic Bar and floating K icon
+local DynamicBar=make("Frame",{Name="DynamicBar",AnchorPoint=Vector2.new(0.5,0),Position=UDim2.new(0.5,0,0,-48),Size=UDim2.fromOffset(300,38),BackgroundColor3=Themes[Config.Theme].Background,BorderSizePixel=0,Visible=false},Screen)
+corner(DynamicBar,18); stroke(DynamicBar,Themes[Config.Theme].Secondary,1,0.3)
+local DynamicK=label(DynamicBar,"K",UDim2.fromOffset(14,0),UDim2.fromOffset(24,38),13)
+DynamicK.Font=Enum.Font.GothamBold
+local DynamicFPS=label(DynamicBar,"FPS --",UDim2.fromOffset(54,0),UDim2.fromOffset(76,38),10)
+local DynamicPing=label(DynamicBar,"PING --",UDim2.fromOffset(140,0),UDim2.fromOffset(78,38),10)
+local RestoreButton=make("TextButton",{Position=UDim2.new(1,-42,0,5),Size=UDim2.fromOffset(32,28),BackgroundColor3=Themes[Config.Theme].Secondary,Text="+",TextColor3=Themes[Config.Theme].Text,Font=Enum.Font.GothamBold,TextSize=16,AutoButtonColor=false,BorderSizePixel=0},DynamicBar)
+corner(RestoreButton,9)
+local Floating=make("TextButton",{Name="FloatingK",AnchorPoint=Vector2.new(0,0),Position=UDim2.new(0,20,0.5,0),Size=UDim2.fromOffset(48,48),BackgroundColor3=Themes[Config.Theme].Background,Text="K",TextColor3=Themes[Config.Theme].Text,Font=Enum.Font.GothamBold,TextSize=17,Visible=false,AutoButtonColor=false,BorderSizePixel=0},Screen)
+corner(Floating,15); stroke(Floating,Themes[Config.Theme].Secondary,1,0.2)
 
-    local blur = Lighting:FindFirstChild("KaevyBlur")
-
-    if value then
-        if not blur then
-            blur = Instance.new("BlurEffect")
-            blur.Name = "KaevyBlur"
-            blur.Size = 0
-            blur.Parent = Lighting
-        end
-        Tween(blur, { Size = 12 }, 0.2)
-    elseif blur then
-        blur:Destroy()
-    end
-end)
-
-local ResetButton = Button(
-    SettingsPage, "RESET SETTINGS",
-    UDim2.fromOffset(150, 36), UDim2.fromOffset(5, 325)
-)
-
-ResetButton.Activated:Connect(function()
-    Config.Transparency = 0
-    Config.Scale = 1
-    Config.Animation = true
-    Config.Blur = false
-    Config.Snake = true
-
-    ApplyTheme("Slate")
-
-    SetTransparency(0)
-    SetScale(1)
-
-    Main.BackgroundTransparency = 0
-    MainScale.Scale = 1
-    MainStroke.Enabled = true
-
-    local blur = Lighting:FindFirstChild("KaevyBlur")
-    if blur then
-        blur:Destroy()
-    end
-end)
-
---========================================================
--- DYNAMIC BAR
---========================================================
-
-DynamicBar = New("Frame", {
-    Size = UDim2.fromOffset(230, 38),
-    Position = UDim2.new(0.5, -115, 0, 8),
-    BackgroundColor3 = Theme.Background,
-    BorderSizePixel = 0,
-    Visible = false,
-    ZIndex = 20
-}, Screen)
-
-Corner(DynamicBar, 12)
-Border(DynamicBar, Theme.Secondary, 0.3)
-
-local DynamicK = New("TextButton", {
-    Size = UDim2.fromOffset(35, 30),
-    Position = UDim2.fromOffset(5, 4),
-    BackgroundTransparency = 1,
-    Text = "K",
-    TextColor3 = Theme.Text,
-    Font = Enum.Font.GothamBold,
-    TextSize = 16,
-    ZIndex = 21
-}, DynamicBar)
-
-local DynamicFPS = New("TextLabel", {
-    Size = UDim2.fromOffset(65, 30),
-    Position = UDim2.fromOffset(48, 4),
-    BackgroundTransparency = 1,
-    Text = "FPS --",
-    TextColor3 = Theme.Text,
-    Font = Enum.Font.Gotham,
-    TextSize = 11,
-    ZIndex = 21
-}, DynamicBar)
-
-local DynamicPing = New("TextLabel", {
-    Size = UDim2.fromOffset(65, 30),
-    Position = UDim2.fromOffset(112, 4),
-    BackgroundTransparency = 1,
-    Text = "PING --",
-    TextColor3 = Theme.Text,
-    Font = Enum.Font.Gotham,
-    TextSize = 11,
-    ZIndex = 21
-}, DynamicBar)
-
-local RestoreButton = New("TextButton", {
-    Size = UDim2.fromOffset(35, 30),
-    Position = UDim2.fromOffset(185, 4),
-    BackgroundTransparency = 1,
-    Text = "+",
-    TextColor3 = Theme.Text,
-    Font = Enum.Font.GothamBold,
-    TextSize = 19,
-    ZIndex = 21
-}, DynamicBar)
-
---========================================================
--- FLOATING K
---========================================================
-
-FloatingButton = New("TextButton", {
-    Size = UDim2.fromOffset(48, 48),
-    Position = UDim2.new(0, 20, 0.5, -24),
-    BackgroundColor3 = Theme.Background,
-    Text = "K",
-    TextColor3 = Theme.Text,
-    TextSize = 18,
-    Font = Enum.Font.GothamBold,
-    Visible = false,
-    ZIndex = 30
-}, Screen)
-
-Corner(FloatingButton, 15)
-Border(FloatingButton, Theme.Secondary, 0.2)
-
-local function Restore()
-    Main.Visible = true
-    DynamicBar.Visible = false
-    FloatingButton.Visible = false
+local function restoreMain()
+    Floating.Visible=false; DynamicBar.Visible=false; Main.Visible=true
+    Main.BackgroundTransparency=1
+    tween(Main,0.22,{BackgroundTransparency=Config.Transparency/100})
+    if Config.Blur then Blur.Enabled=true; tween(Blur,0.2,{Size=12}) end
 end
-
-DynamicK.Activated:Connect(Restore)
-RestoreButton.Activated:Connect(Restore)
-FloatingButton.Activated:Connect(Restore)
-
---========================================================
--- WINDOW ACTIONS
---========================================================
-
+RestoreButton.Activated:Connect(restoreMain)
+Floating.Activated:Connect(restoreMain)
 MinButton.Activated:Connect(function()
-    Main.Visible = false
-    DynamicBar.Visible = true
-    FloatingButton.Visible = false
+    Main.Visible=false; DynamicBar.Visible=true
+    DynamicBar.Position=UDim2.new(0.5,0,0,-48)
+    tween(DynamicBar,0.25,{Position=UDim2.new(0.5,0,0,10)})
 end)
-
 HideButton.Activated:Connect(function()
-    Main.Visible = false
-    DynamicBar.Visible = false
-    FloatingButton.Visible = true
+    Main.Visible=false; DynamicBar.Visible=false; Floating.Visible=true
+    if Config.Blur then Blur.Enabled=false; Blur.Size=0 end
 end)
-
 CloseButton.Activated:Connect(function()
-    StopFly()
-
-    if FPSConnection then
-        FPSConnection:Disconnect()
-        FPSConnection = nil
-    end
-
-    local blur = Lighting:FindFirstChild("KaevyBlur")
-    if blur then
-        blur:Destroy()
-    end
-
-    Screen:Destroy()
+    stopFly(); tween(Main,0.18,{BackgroundTransparency=1})
+    task.delay(0.2,function() if Screen then Screen:Destroy() end; if Blur then Blur:Destroy() end end)
 end)
 
---========================================================
--- PERFORMANCE MONITOR
---========================================================
+-- Drag only from header; buttons remain independently clickable.
+local dragging=false; local dragStart; local startPos
+Header.InputBegan:Connect(function(input)
+    if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+        dragging=true; dragStart=input.Position; startPos=Main.Position
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType==Enum.UserInputType.MouseMovement or input.UserInputType==Enum.UserInputType.Touch) then
+        local delta=input.Position-dragStart
+        Main.Position=UDim2.new(startPos.X.Scale,startPos.X.Offset+delta.X,startPos.Y.Scale,startPos.Y.Offset+delta.Y)
+    end
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then dragging=false end
+end)
 
-local frameCount = 0
-local lastTime = os.clock()
+local function makeDraggable(button)
+    local active=false; local origin; local pos
+    button.InputBegan:Connect(function(input)
+        if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then active=true; origin=input.Position; pos=button.Position end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if active and (input.UserInputType==Enum.UserInputType.MouseMovement or input.UserInputType==Enum.UserInputType.Touch) then
+            local d=input.Position-origin; button.Position=UDim2.new(pos.X.Scale,pos.X.Offset+d.X,pos.Y.Scale,pos.Y.Offset+d.Y)
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input) if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then active=false end end)
+end
+makeDraggable(Floating)
 
-FPSConnection = RunService.RenderStepped:Connect(function()
-    frameCount += 1
+-- Theme application across all major UI elements.
+local function ApplyTheme(name)
+    local t=Themes[name]; if not t then return end
+    Config.Theme=name
+    Main.BackgroundColor3=t.Background; MainStroke.Color=t.Secondary
+    DynamicBar.BackgroundColor3=t.Background; Floating.BackgroundColor3=t.Background
+    for _,obj in ipairs(Screen:GetDescendants()) do
+        if obj:IsA("TextLabel") or obj:IsA("TextButton") then obj.TextColor3=t.Text end
+        if obj:IsA("TextButton") and obj.Parent==Sidebar then obj.BackgroundColor3=(obj==PageButtons[CurrentPage] and t.Accent or t.Secondary) end
+    end
+    for _,p in pairs(Pages) do p.ScrollBarImageColor3=t.Secondary end
+    for _,obj in ipairs({MinButton,HideButton,CloseButton,RestoreButton}) do obj.BackgroundColor3=t.Secondary end
+end
+for _,child in ipairs(ThemesPage:GetChildren()) do
+    if child:IsA("Frame") then
+        local btn=child:FindFirstChildOfClass("TextButton")
+        if btn then
+            local name=child:FindFirstChildOfClass("TextLabel")
+            local themeName=name and name.Text
+            btn.Activated:Connect(function() if Themes[themeName] then ApplyTheme(themeName) end end)
+        end
+    end
+end
 
-    local now = os.clock()
-
-    if now - lastTime >= 1 then
-        local fps = math.floor(frameCount / (now - lastTime))
-
-        frameCount = 0
-        lastTime = now
-
-        local ping = "--"
-
+-- Performance monitor
+local frames=0; local last=time(); local fps=0
+local perfConnection=RunService.RenderStepped:Connect(function()
+    frames+=1
+    local now=time()
+    if now-last>=1 then
+        fps=math.floor(frames/(now-last)); frames=0; last=now
+        local ping="--"
         pcall(function()
-            ping = math.floor(
-                Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
-            ) .. " ms"
+            local item=Stats.Network.ServerStatsItem["Data Ping"]
+            ping=math.floor(item:GetValue())
         end)
-
-        FPSLabel.Text = tostring(fps)
-        PingLabel.Text = ping
-
-        DynamicFPS.Text = "FPS " .. fps
-        DynamicPing.Text = "PING " .. ping
+        FPSLabel.Text="FPS  "..fps
+        PingLabel.Text="PING  "..tostring(ping).." ms"
+        DynamicFPS.Text="FPS "..fps
+        DynamicPing.Text="PING "..tostring(ping)
     end
 end)
 
---========================================================
--- SHOW MAIN
---========================================================
+-- Optional subtle moving border accent (kept lightweight).
+local SnakeDot=make("Frame",{Size=UDim2.fromOffset(7,7),BackgroundColor3=Themes[Config.Theme].Accent,BorderSizePixel=0,Visible=false,ZIndex=10},Main)
+corner(SnakeDot,10)
+local snakeConnection=RunService.RenderStepped:Connect(function()
+    SnakeDot.Visible=Config.SnakeBorder and Main.Visible
+    if not SnakeDot.Visible then return end
+    local w,h=Main.AbsoluteSize.X,Main.AbsoluteSize.Y
+    local t=time()%4
+    local perimeter=2*(w+h)
+    local d=(t/4)*perimeter
+    local x,y
+    if d<w then x=d; y=0 elseif d<w+h then x=w; y=d-w elseif d<2*w+h then x=w-(d-w-h); y=h else x=0; y=h-(d-2*w-h) end
+    SnakeDot.Position=UDim2.fromOffset(x-3,y-3)
+end)
 
-Main.Visible = true
-Main.BackgroundTransparency = 1
+-- Finish loading, then reveal the main panel.
+task.delay(3,function()
+    if not Screen.Parent then return end
+    tween(Loading,0.18,{BackgroundTransparency=1})
+    tween(LoadFill,0.18,{BackgroundTransparency=1})
+    task.wait(0.2)
+    Loading:Destroy()
+    Main.Visible=true
+    Main.BackgroundTransparency=1
+    tween(Main,0.25,{BackgroundTransparency=Config.Transparency/100})
+end)
 
-Tween(Main, { BackgroundTransparency = Config.Transparency / 100 }, 0.3)
-Tween(Loading, { BackgroundTransparency = 1 }, 0.3)
-
-task.wait(0.35)
-Loading:Destroy()
+Screen.Destroying:Connect(function()
+    stopFly()
+    if perfConnection then perfConnection:Disconnect() end
+    if snakeConnection then snakeConnection:Disconnect() end
+    if Blur then Blur:Destroy() end
+end)
 
 print("KAEVY HUB v5.3 loaded")
