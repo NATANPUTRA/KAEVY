@@ -75,25 +75,59 @@ local Blur = Lighting:FindFirstChild("KAEVY_Blur")
 if Blur then Blur:Destroy() end
 Blur = make("BlurEffect", {Name="KAEVY_Blur", Size=0, Enabled=false}, Lighting)
 
--- Loading capsule: exactly three seconds, without logo or text.
+-- Spotify-inspired Pulse Bar: curved wave marks on both sides, three-second intro.
 local Loading = make("Frame", {
     Name="Loading", AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.fromScale(0.5,0.5),
-    Size=UDim2.fromOffset(54,14), BackgroundColor3=Color3.fromRGB(42,51,65), BorderSizePixel=0,
+    Size=UDim2.fromOffset(250,54), BackgroundTransparency=1, BorderSizePixel=0,
 }, Screen)
-corner(Loading, 20)
-stroke(Loading, Color3.fromRGB(255,255,255), 1, 0.72)
-local LoadFill = make("Frame", {AnchorPoint=Vector2.new(0,0.5), Position=UDim2.new(0,0.5,0,0), Size=UDim2.new(0,1,1,0), BackgroundColor3=Color3.fromRGB(105,113,116), BorderSizePixel=0}, Loading)
-corner(LoadFill, 20)
-tween(Loading, 0.35, {Size=UDim2.fromOffset(190,14)})
-tween(LoadFill, 3, {Size=UDim2.new(1,0,1,0)})
+local PulseTrack = make("Frame", {
+    AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.fromScale(0.5,0.5),
+    Size=UDim2.fromOffset(92,8), BackgroundColor3=Color3.fromRGB(105,113,116),
+    BackgroundTransparency=0.12, BorderSizePixel=0,
+}, Loading)
+corner(PulseTrack, 10)
+local PulseFill = make("Frame", {Size=UDim2.new(0.22,0,1,0), BackgroundColor3=Color3.new(1,1,1), BorderSizePixel=0}, PulseTrack)
+corner(PulseFill, 10)
+local PulseWaves = {}
+for i=1,2 do
+    local waveSize=22-(i-1)*3
+    local leftWave=make("TextLabel", {
+        BackgroundTransparency=1, AnchorPoint=Vector2.new(0.5,0.5),
+        Position=UDim2.new(0,36+(i-1)*12,0.5,0), Size=UDim2.fromOffset(44,34),
+        Font=Enum.Font.GothamBlack, Text=")))", TextColor3=Color3.new(1,1,1),
+        TextSize=waveSize, TextTransparency=0.15+(i-1)*0.18, Rotation=180,
+        TextXAlignment=Enum.TextXAlignment.Center,
+    }, Loading)
+    local rightWave=make("TextLabel", {
+        BackgroundTransparency=1, AnchorPoint=Vector2.new(0.5,0.5),
+        Position=UDim2.new(1,-36-(i-1)*12,0.5,0), Size=UDim2.fromOffset(44,34),
+        Font=Enum.Font.GothamBlack, Text=")))", TextColor3=Color3.new(1,1,1),
+        TextSize=waveSize, TextTransparency=0.15+(i-1)*0.18,
+        TextXAlignment=Enum.TextXAlignment.Center,
+    }, Loading)
+    table.insert(PulseWaves,leftWave); table.insert(PulseWaves,rightWave)
+end
+task.spawn(function()
+    local started=time(); local direction=1
+    while Loading.Parent and time()-started<3 do
+        local alpha=direction==1 and 0.78 or 0.18
+        tween(PulseFill,0.28,{Size=UDim2.new(alpha,0,1,0),Position=UDim2.new(direction==1 and 0 or 1-alpha,0,0,0)})
+        for index,wave in ipairs(PulseWaves) do
+            local offset=(index%2)*0.07
+            tween(wave,0.24,{TextTransparency=direction==1 and 0.12+offset or 0.48+offset,TextSize=direction==1 and 23 or 19})
+        end
+        direction=-direction
+        task.wait(0.27)
+    end
+end)
 
 local Main = make("Frame", {
     Name="Main", AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.fromScale(0.5,0.5),
-    Size=UDim2.fromOffset(690,430), BackgroundColor3=Themes[Config.Theme].Background,
+    Size=UDim2.fromOffset(660,420), BackgroundColor3=Themes[Config.Theme].Background,
     BackgroundTransparency=Config.Transparency/100, BorderSizePixel=0, Visible=false,
 }, Screen)
-corner(Main, 15)
-local MainStroke = stroke(Main, Themes[Config.Theme].Secondary, 1, 0.25)
+corner(Main, 18)
+local MainStroke = stroke(Main, Themes[Config.Theme].Secondary, 1, 0.18)
 local MainScale = make("UIScale", {Scale=Config.Scale}, Main)
 
 local Header = make("Frame", {Name="Header", Size=UDim2.new(1,0,0,54), BackgroundTransparency=1}, Main)
@@ -119,8 +153,8 @@ local MinButton = headerButton("—", -104, 28)
 local HideButton = headerButton("K", -62, 28)
 local CloseButton = headerButton("×", -20, 28)
 
-local Sidebar = make("Frame", {Position=UDim2.fromOffset(12,66), Size=UDim2.fromOffset(54,350), BackgroundTransparency=1}, Main)
-local Content = make("Frame", {Position=UDim2.fromOffset(82,66), Size=UDim2.new(1,-96,1,-80), BackgroundTransparency=1, ClipsDescendants=true}, Main)
+local Sidebar = make("Frame", {Position=UDim2.fromOffset(14,66), Size=UDim2.fromOffset(50,342), BackgroundTransparency=1}, Main)
+local Content = make("Frame", {Position=UDim2.fromOffset(78,66), Size=UDim2.new(1,-92,1,-80), BackgroundTransparency=1, ClipsDescendants=true}, Main)
 
 local Pages = {}
 local PageButtons = {}
@@ -147,7 +181,7 @@ end
 local function card(parent, height)
     local f = make("Frame", {Size=UDim2.new(1,-4,0,height or 84), BackgroundColor3=Themes[Config.Theme].Secondary,
         BackgroundTransparency=0.35, BorderSizePixel=0}, parent)
-    corner(f,11); stroke(f,Themes[Config.Theme].Text,1,0.9)
+    corner(f,13); stroke(f,Themes[Config.Theme].Text,1,0.86)
     return f
 end
 local function label(parent, text, pos, size, textSize, color)
@@ -173,11 +207,11 @@ end
 -- Sidebar icon navigation
 local navs = {{"General","⌂"},{"Themes","◐"},{"Settings","⚙"}}
 for i,item in ipairs(navs) do
-    local b = make("TextButton", {Position=UDim2.fromOffset(0,(i-1)*48), Size=UDim2.fromOffset(46,40),
+    local b = make("TextButton", {Position=UDim2.fromOffset(2,(i-1)*48), Size=UDim2.fromOffset(42,40),
         BackgroundColor3=Themes[Config.Theme].Secondary, BackgroundTransparency=0.35,
         Text=item[2], TextColor3=Themes[Config.Theme].Text, Font=Enum.Font.GothamBold,
         TextSize=18, AutoButtonColor=false, BorderSizePixel=0}, Sidebar)
-    corner(b,10); PageButtons[item[1]]=b
+    corner(b,12); stroke(b,Themes[Config.Theme].Text,1,0.94); PageButtons[item[1]]=b
     b.Activated:Connect(function()
         if CurrentPage == item[1] then return end
         Pages[CurrentPage].Visible=false
@@ -351,16 +385,16 @@ end,UDim2.new(1,-24,0,32))
 reset.Position=UDim2.fromOffset(12,11)
 
 -- Dynamic Bar and floating K icon
-local DynamicBar=make("Frame",{Name="DynamicBar",AnchorPoint=Vector2.new(0.5,0),Position=UDim2.new(0.5,0,0,-48),Size=UDim2.fromOffset(300,38),BackgroundColor3=Themes[Config.Theme].Background,BorderSizePixel=0,Visible=false},Screen)
-corner(DynamicBar,18); stroke(DynamicBar,Themes[Config.Theme].Secondary,1,0.3)
-local DynamicK=label(DynamicBar,"K",UDim2.fromOffset(14,0),UDim2.fromOffset(24,38),13)
+local DynamicBar=make("Frame",{Name="DynamicBar",AnchorPoint=Vector2.new(0.5,0),Position=UDim2.new(0.5,0,0,-38),Size=UDim2.fromOffset(224,30),BackgroundColor3=Themes[Config.Theme].Background,BorderSizePixel=0,Visible=false},Screen)
+corner(DynamicBar,15); stroke(DynamicBar,Themes[Config.Theme].Secondary,1,0.25)
+local DynamicK=label(DynamicBar,"K",UDim2.fromOffset(9,0),UDim2.fromOffset(20,30),11)
 DynamicK.Font=Enum.Font.GothamBold
-local DynamicFPS=label(DynamicBar,"FPS --",UDim2.fromOffset(54,0),UDim2.fromOffset(76,38),10)
-local DynamicPing=label(DynamicBar,"PING --",UDim2.fromOffset(140,0),UDim2.fromOffset(78,38),10)
-local RestoreButton=make("TextButton",{Position=UDim2.new(1,-42,0,5),Size=UDim2.fromOffset(32,28),BackgroundColor3=Themes[Config.Theme].Secondary,Text="+",TextColor3=Themes[Config.Theme].Text,Font=Enum.Font.GothamBold,TextSize=16,AutoButtonColor=false,BorderSizePixel=0},DynamicBar)
+local DynamicFPS=label(DynamicBar,"FPS --",UDim2.fromOffset(36,0),UDim2.fromOffset(52,30),9)
+local DynamicPing=label(DynamicBar,"PING --",UDim2.fromOffset(94,0),UDim2.fromOffset(60,30),9)
+local RestoreButton=make("TextButton",{Position=UDim2.new(1,-31,0,4),Size=UDim2.fromOffset(24,22),BackgroundColor3=Themes[Config.Theme].Secondary,Text="+",TextColor3=Themes[Config.Theme].Text,Font=Enum.Font.GothamBold,TextSize=16,AutoButtonColor=false,BorderSizePixel=0},DynamicBar)
 corner(RestoreButton,9)
-local Floating=make("TextButton",{Name="FloatingK",AnchorPoint=Vector2.new(0,0),Position=UDim2.new(0,20,0.5,0),Size=UDim2.fromOffset(48,48),BackgroundColor3=Themes[Config.Theme].Background,Text="K",TextColor3=Themes[Config.Theme].Text,Font=Enum.Font.GothamBold,TextSize=17,Visible=false,AutoButtonColor=false,BorderSizePixel=0},Screen)
-corner(Floating,15); stroke(Floating,Themes[Config.Theme].Secondary,1,0.2)
+local Floating=make("TextButton",{Name="FloatingK",AnchorPoint=Vector2.new(0,0),Position=UDim2.new(0,20,0.5,0),Size=UDim2.fromOffset(42,42),BackgroundColor3=Themes[Config.Theme].Background,Text="K",TextColor3=Themes[Config.Theme].Text,Font=Enum.Font.GothamBold,TextSize=17,Visible=false,AutoButtonColor=false,BorderSizePixel=0},Screen)
+corner(Floating,13); stroke(Floating,Themes[Config.Theme].Secondary,1,0.2)
 
 local function restoreMain()
     Floating.Visible=false; DynamicBar.Visible=false; Main.Visible=true
@@ -372,8 +406,8 @@ RestoreButton.Activated:Connect(restoreMain)
 Floating.Activated:Connect(restoreMain)
 MinButton.Activated:Connect(function()
     Main.Visible=false; DynamicBar.Visible=true
-    DynamicBar.Position=UDim2.new(0.5,0,0,-48)
-    tween(DynamicBar,0.25,{Position=UDim2.new(0.5,0,0,10)})
+    DynamicBar.Position=UDim2.new(0.5,0,0,-38)
+    tween(DynamicBar,0.25,{Position=UDim2.new(0.5,0,0,8)})
 end)
 HideButton.Activated:Connect(function()
     Main.Visible=false; DynamicBar.Visible=false; Floating.Visible=true
@@ -421,6 +455,8 @@ local function ApplyTheme(name)
     Config.Theme=name
     Main.BackgroundColor3=t.Background; MainStroke.Color=t.Secondary
     DynamicBar.BackgroundColor3=t.Background; Floating.BackgroundColor3=t.Background
+    PulseTrack.BackgroundColor3=t.Secondary
+    for _,wave in ipairs(PulseWaves) do wave.TextColor3=t.Text end
     for _,obj in ipairs(Screen:GetDescendants()) do
         if obj:IsA("TextLabel") or obj:IsA("TextButton") then obj.TextColor3=t.Text end
         if obj:IsA("TextButton") and obj.Parent==Sidebar then obj.BackgroundColor3=(obj==PageButtons[CurrentPage] and t.Accent or t.Secondary) end
@@ -476,8 +512,10 @@ end)
 -- Finish loading, then reveal the main panel.
 task.delay(3,function()
     if not Screen.Parent then return end
-    tween(Loading,0.18,{BackgroundTransparency=1})
-    tween(LoadFill,0.18,{BackgroundTransparency=1})
+    for _,obj in ipairs(Loading:GetDescendants()) do
+        if obj:IsA("Frame") then tween(obj,0.18,{BackgroundTransparency=1}) end
+        if obj:IsA("TextLabel") then tween(obj,0.18,{TextTransparency=1}) end
+    end
     task.wait(0.2)
     Loading:Destroy()
     Main.Visible=true
